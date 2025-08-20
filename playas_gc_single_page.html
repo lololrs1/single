@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<!-- Optimisation iPhone : permet d’ouvrir la page en plein écran depuis l’écran d’accueil -->
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<title>Playas de Gran Canaria</title>
+<style>
+  :root{--bg:#0b0e14;--panel:#111520ee;--muted:#a6b0c3;--text:#e9eef7;--brand:#5ec2f2;--stroke:#24304a;--chip:#1a2236;--shadow:rgba(0,0,0,.35);--radius:14px;}
+  *{box-sizing:border-box} html,body{height:100%} body{margin:0;font-family:-apple-system,system-ui,Segoe UI,Roboto,Inter,Helvetica,Arial,sans-serif;background:#0b0e14;color:var(--text);-webkit-font-smoothing:antialiased}
+  header{position:sticky;top:0;z-index:50;background:linear-gradient(180deg,#0d1322ee,#0d1322cc);backdrop-filter:blur(10px);border-bottom:1px solid var(--stroke)}
+  .bar{max-width:1080px;margin:0 auto;padding:12px 16px;display:flex;gap:10px;align-items:center}
+  .brand{font-weight:800;letter-spacing:.2px;display:flex;align-items:center;gap:10px}
+  .brand i{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--brand),#a1e2ff);color:#0a0d14;font-weight:900}
+  .controls{max-width:1080px;margin:8px auto 0;padding:0 16px 10px;display:flex;flex-wrap:wrap;gap:10px}
+  input[type="search"], select, button.reset{appearance:none;border:none;outline:none;color:var(--text);background:var(--chip);padding:12px 12px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--stroke);} input[type="search"]{flex:1;min-width:140px} select{min-width:160px} button.reset{cursor:pointer} .section{max-width:1080px;margin:16px auto;padding:0 16px}
+  .map-wrap{background:var(--panel);border:1px solid var(--stroke);border-radius:var(--radius);overflow:hidden;box-shadow:0 10px 30px var(--shadow)}
+  #map{display:block;width:100%;height:58vh;min-height:320px;background:linear-gradient(180deg,#0e162a,#0b0f1f)}
+  .isle{fill:#203154;stroke:#6f87ba;stroke-width:2}
+  .coast{fill:#28406b;stroke:#a6bfef;stroke-width:2;opacity:.9}
+  .marker .dot{fill:#ff6b6b;stroke:#fff;stroke-width:1.8;filter: drop-shadow(0 2px 6px rgba(0,0,0,.45))}
+  .marker.selected .dot{fill:#5ec2f2}
+  .grid{display:grid;gap:14px;grid-template-columns:repeat(3,minmax(0,1fr))}
+  @media (max-width:980px){ .grid{grid-template-columns:1fr} }
+  .card{background:linear-gradient(180deg,#121a2b,#0f1726);border:1px solid var(--stroke);border-radius:var(--radius);overflow:hidden;box-shadow:0 10px 30px var(--shadow);display:flex;flex-direction:column}
+  .media img{display:block;width:100%;height:180px;object-fit:cover}
+  .body{padding:14px 14px 16px;display:grid;gap:6px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .rating{display:flex;gap:10px;align-items:center;font-size:22px;user-select:none}
+  .heart{cursor:pointer;opacity:.55;transition:.15s transform,.15s opacity}
+  .heart:active{transform:translateY(1px) scale(0.98)}
+  .btn{padding:10px 12px;background:#1b2438;border:1px solid var(--stroke);color:#cfe6ff;border-radius:10px;text-decoration:none;display:inline-flex;gap:8px;align-items:center}
+  .notice{max-width:1080px;margin:0 auto;padding:10px 12px;color:#cfe0ff}
+  .muted{color:#8ea1c7}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand"><i>GC</i> Playas de Gran Canaria</div>
+    <select id="picker"><option value="">— Sélectionner une plage —</option></select>
+  </div>
+  <div class="controls">
+    <input id="q" type="search" placeholder="Rechercher une plage ou une ville…"/>
+    <select id="fOcc"><option value="">Fréquentation : Toutes</option><option>Muy baja</option><option>Baja</option><option>Media</option><option>Alta</option></select>
+    <select id="fTide"><option value="">Marée : Toutes</option><option value="baja">Marea baja</option><option value="alta">Marea alta</option><option value="otra">Autres</option></select>
+    <select id="fCity"><option value="">Localisation : Toutes</option></select>
+    <select id="fSort"><option value="">Trier par taille</option><option value="asc">Longueur ↑</option><option value="desc">Longueur ↓</option></select>
+    <select id="fOwner"><option value="">Filtrer par cœur</option><option value="laurent">❤️ Laurent</option><option value="tiffany">💙 Tiffany</option><option value="both">❤️+💙 Les deux</option><option value="none">Non notés</option></select>
+    <button class="reset" id="btnReset">Réinitialiser</button>
+    <div class="muted">Plages : <strong id="count">—</strong></div>
+  </div>
+</header>
+
+<section class="section">
+  <div class="map-wrap">
+    <svg id="map" viewBox="0 0 1000 700" xmlns="http://www.w3.org/2000/svg" aria-label="Carte stylisée de Gran Canaria">
+      <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#0e162a"/><stop offset="1" stop-color="#0a0f1d"/>
+        </linearGradient>
+      </defs>
+      <rect x="0" y="0" width="1000" height="700" fill="url(#bg)"/>
+      <g transform="translate(150,70)">
+        <path class="isle" d="M320,0 C470,30 580,130 610,250 C650,410 520,560 370,600 C210,645 60,560 15,410 C-35,250 80,90 220,35 C260,20 290,10 320,0 Z"/>
+        <path class="coast" d="M320,10 C460,40 560,130 590,240 C620,360 510,500 360,540 C220,580 90,510 50,390 C10,260 110,120 240,70 C270,55 295,20 320,10 Z"/>
+      </g>
+      <g id="markers"></g>
+    </svg>
+  </div>
+</section>
+
+<section class="section"><div id="grid" class="grid"></div></section>
+<div class="notice muted">Astuce : sur iPhone, ouvrez cette page dans Safari puis utilisez « Partager → Sur l’écran d’accueil » pour l’installer comme application. Cœurs : ❤️=Laurent, 💙=Tiffany, ❤️+💙=les deux.</div>
+
+<script>
+(function(){
+  // ---- Données (approx coords 0..100) ----
+  var beaches = [
+    {id:'lacan', name:'Playa de Las Canteras', city:'Las Palmas de Gran Canaria', len:3100, occ:'Alta', tide:'otra', x:72, y:28, features:'Grande plage urbaine protégée par la barra'},
+    {id:'conf', name:'Playa de El Confital', city:'Las Palmas de Gran Canaria', len:180, occ:'Media', tide:'baja', x:69, y:30, features:'Rochers et surf'},
+    {id:'laja', name:'Playa de la Laja', city:'Las Palmas de Gran Canaria', len:1200, occ:'Media', tide:'alta', x:78, y:40, features:'Sable gris, bodyboard'},
+    {id:'jin', name:'Playa de Jinámar', city:'Las Palmas de Gran Canaria', len:975, occ:'Muy baja', tide:'baja', x:76, y:36, features:'Sable sombre'},
+    {id:'puertillo', name:'El Puertillo', city:'Arucas', len:150, occ:'Media', tide:'baja', x:45, y:25, features:'Piscines naturelles'},
+    {id:'quint', name:'Quintanilla', city:'Arucas', len:160, occ:'Media', tide:'baja', x:42, y:26, features:'Galets & sable'},
+    {id:'sardina', name:'Sardina del Norte', city:'Gáldar', len:250, occ:'Baja', tide:'otra', x:25, y:25, features:'Plongée'},
+    {id:'aga', name:'Agaete', city:'Agaete', len:200, occ:'Baja', tide:'otra', x:20, y:32, features:'Galets volcaniques'},
+    {id:'guigui', name:'Güigüí', city:'La Aldea de San Nicolás', len:350, occ:'Muy baja', tide:'baja', x:33, y:66, features:'Randonnée'},
+    {id:'mogan', name:'Puerto de Mogán', city:'Mogán', len:200, occ:'Alta', tide:'otra', x:40, y:80, features:'Village pittoresque'},
+    {id:'amadores', name:'Amadores', city:'Mogán', len:800, occ:'Alta', tide:'otra', x:45, y:78, features:'Eaux calmes'},
+    {id:'prico', name:'Puerto Rico', city:'Mogán', len:250, occ:'Alta', tide:'otra', x:47, y:77, features:'Station balnéaire'},
+    {id:'argui', name:'Arguineguín', city:'Mogán', len:250, occ:'Alta', tide:'otra', x:55, y:76, features:'Familles'},
+    {id:'maspa', name:'Maspalomas', city:'San Bartolomé de Tirajana', len:2700, occ:'Alta', tide:'otra', x:60, y:82, features:'Dunes & phare'},
+    {id:'ingles', name:'Playa del Inglés', city:'San Bartolomé de Tirajana', len:2700, occ:'Alta', tide:'otra', x:64, y:78, features:'Longue plage'},
+    {id:'cabr', name:'Playa del Cabrón', city:'Agüimes', len:300, occ:'Baja', tide:'baja', x:78, y:60, features:'Plongée'},
+    {id:'arin', name:'Arinaga', city:'Agüimes', len:700, occ:'Media', tide:'otra', x:77, y:56, features:'Promenade'},
+    {id:'pozo', name:'Pozo Izquierdo', city:'Santa Lucía de Tirajana', len:500, occ:'Media', tide:'otra', x:72, y:62, features:'Windsurf'},
+    {id:'vargas', name:'Vargas', city:'Telde', len:1350, occ:'Media', tide:'otra', x:79, y:51, features:'Kitesurf'},
+    {id:'ojos', name:'Ojos de Garza', city:'Telde', len:500, occ:'Media', tide:'otra', x:81, y:45, features:'Proche aéroport'}
+  ];
+  // Helper constant for placeholder image (base64 encoded inline SVG)
+  var PH = "data:image/svg+xml;base64,CjxzdmcgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB3aWR0aD0iODAwIiBoZWlnaHQ9IjQ1MCIgdmlld0JveD0iMCAwIDgwMCA0NTAiPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJzZWEiIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjOGZkM2ZlIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzFlN2ZjZiIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0ic2FuZCIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZmU3YTgiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZmZkMjdiIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjQ1MCIgZmlsbD0idXJsKCNzZWEpIi8+CiAgPHBhdGggZD0iTTAsMzMwIEMyMjAsMzA1IDMyMCwzMDUgODAwLDM1MCBMODAwLDQ1MCBMMCw0NTAgWiIgZmlsbD0idXJsKCNzYW5kKSIvPgogIDxnIG9wYWNpdHk9IjAuMjUiPgogICAgPGNpcmNsZSBjeD0iMTIwIiBjeT0iMzYwIiByPSI4IiBmaWxsPSIjZmZmZmZmIi8+CiAgICA8Y2lyY2xlIGN4PSIxODAiIGN5PSIzNTAiIHI9IjYiIGZpbGw9IiNmZmZmZmYiLz4KICAgIDxjaXJjbGUgY3g9IjI0MCIgY3k9IjM1OCIgcj0iNyIgZmlsbD0iI2ZmZmZmZiIvPgogIDwvZz4KICA8dGV4dCB4PSIyMCIgeT0iMzgiIGZvbnQtZmFtaWx5PSJzeXN0ZW0tdWksIC1hcHBsZS1zeXN0ZW0sIHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMjEiIGZpbGw9IiNmZmZmZmYiPkdyYW4gQ2FuYXJpYSDigJQgUGxheWE8L3RleHQ+Cjwvc3ZnPgo=";
+  function $(s){ return document.querySelector(s); }
+  function fmtLen(n){ try{ return new Intl.NumberFormat('fr-FR').format(n) + ' m'; } catch(e){ return n + ' m'; } }
+  function googleLink(b){ var q=encodeURIComponent(b.name+' '+b.city+' Gran Canaria'); return 'https://www.google.com/maps/search/?api=1&query='+q; }
+  // Gestion des cœurs en localStorage
+  function ratingsGet(){ try{return JSON.parse(localStorage.getItem('gc_ratings_v6')||'{}')}catch(e){return{}} }
+  function ratingsSet(o){ try{localStorage.setItem('gc_ratings_v6', JSON.stringify(o));}catch(e){} }
+  function ratingOf(id){ var r=ratingsGet(); return r[id]||''; }
+  function cycleRating(current, owner){
+    if(owner==='laurent'){
+      if(current==='') return 'laurent';
+      if(current==='laurent') return '';
+      if(current==='tiffany') return 'both';
+      if(current==='both') return 'tiffany';
+    } else {
+      if(current==='') return 'tiffany';
+      if(current==='tiffany') return '';
+      if(current==='laurent') return 'both';
+      if(current==='both') return 'laurent';
+    }
+    return '';
+  }
+  // État global de l’interface
+  var state = { q:'', occ:'', tide:'', city:'', sort:'', owner:'', sel:'' };
+  // Remplissage des filtres déroulants
+  function populateFilters(){
+    var citySel = $('#fCity'), picker = $('#picker');
+    var cities = [];
+    beaches.forEach(function(b){ if(cities.indexOf(b.city)===-1) cities.push(b.city); });
+    cities.sort(function(a,b){ return a.localeCompare(b); });
+    cities.forEach(function(c){ var o=document.createElement('option'); o.value=c; o.textContent=c; citySel.appendChild(o); });
+    beaches.forEach(function(b){ var o=document.createElement('option'); o.value=b.id; o.textContent=b.name+' — '+b.city+' ('+fmtLen(b.len)+')'; picker.appendChild(o); });
+  }
+  // Application des filtres
+  function getFiltered(){
+    var list = beaches.slice();
+    if(state.q){ var q=state.q.toLowerCase(); list = list.filter(function(b){ return (b.name+' '+b.city).toLowerCase().indexOf(q)>-1; }); }
+    if(state.occ) list = list.filter(function(b){ return b.occ===state.occ; });
+    if(state.tide) list = list.filter(function(b){ return state.tide==='otra' ? (b.tide!=='baja' && b.tide!=='alta') : (b.tide===state.tide); });
+    if(state.city) list = list.filter(function(b){ return b.city===state.city; });
+    if(state.owner){
+      if(state.owner==='none') list = list.filter(function(b){ return !ratingOf(b.id); });
+      else if(state.owner==='both') list = list.filter(function(b){ return ratingOf(b.id)==='both'; });
+      else list = list.filter(function(b){ return ratingOf(b.id)===state.owner; });
+    }
+    if(state.sort) list.sort(function(a,b){ return state.sort==='asc' ? (a.len-b.len) : (b.len-a.len); });
+    if(state.sel){
+      var s = (list.find && list.find(function(b){return b.id===state.sel;})) || null;
+      if(!s){ for(var i=0;i<beaches.length;i++){ if(beaches[i].id===state.sel){ s=beaches[i]; break; } } }
+      if(s) list = [s];
+    }
+    return list;
+  }
+  // Rendu des cartes plage
+  function renderCards(){
+    var list = getFiltered();
+    var c = $('#count'); if(c) c.textContent = String(list.length);
+    var html = list.map(function(b){
+      return '<article class="card">'
+        + '<div class="media"><img alt="Photo de plage" src="'+PH+'"/></div>'
+        + '<div class="body">'
+        +   '<h3>'+b.name+'</h3>'
+        +   '<div class="row" style="color:#a6b0c3;font-size:13px">'
+        +     '<span>'+b.city+'</span> • <span>Longueur : '+fmtLen(b.len)+'</span> • <span>Fréquentation : '+b.occ+'</span> • <span>Marée : '+(b.tide||'—')+'</span>'
+        +   '</div>'
+        +   '<div style="color:#cbd6ee;font-size:14px">'+(b.features||'')+'</div>'
+        +   '<div class="row" data-id="'+b.id+'">'
+        +     '<div class="rating" aria-label="Notation par cœur">'
+        +       '<span class="heart" role="button" aria-pressed="false" data-owner="laurent" title="Attribuer à Laurent">❤️</span>'
+        +       '<span class="heart" role="button" aria-pressed="false" data-owner="tiffany" title="Attribuer à Tiffany">💙</span>'
+        +     '</div>'
+        +     '<a class="btn" href="'+googleLink(b)+'" target="_blank" rel="noopener">Ouvrir dans Google Maps</a>'
+        +   '</div>'
+        + '</div>'
+        + '</article>';
+    }).join('');
+    var grid = $('#grid'); if(grid) grid.innerHTML = html;
+    attachHeartHandlers();
+    var rows = document.querySelectorAll('#grid .row[data-id]');
+    for(var i=0;i<rows.length;i++){ applyHeartState(rows[i]); }
+  }
+  // Gestion des cœurs (notations)
+  function attachHeartHandlers(){
+    var hearts = document.querySelectorAll('.heart');
+    for(var i=0;i<hearts.length;i++){
+      (function(h){
+        var owner = h.getAttribute('data-owner');
+        var handler = function(e){
+          if(e) e.preventDefault();
+          var row = h.closest ? h.closest('.row') : h.parentNode;
+          while(row && !row.getAttribute('data-id')){ row = row.parentNode; }
+          if(!row) return;
+          var id = row.getAttribute('data-id');
+          var store = ratingsGet();
+          var current = store[id] || '';
+          store[id] = cycleRating(current, owner);
+          ratingsSet(store);
+          applyHeartState(row);
+        };
+        h.addEventListener('click', handler, {passive:false});
+        h.addEventListener('touchstart', handler, {passive:false});
+      })(hearts[i]);
+    }
+  }
+  function applyHeartState(row){
+    var id = row.getAttribute('data-id'); var val = ratingOf(id);
+    var red = row.querySelector('.heart[data-owner="laurent"]');
+    var blue = row.querySelector('.heart[data-owner="tiffany"]');
+    if(red){ red.style.opacity = (val==='laurent'||val==='both')?1:.55; red.setAttribute('aria-pressed', (val==='laurent'||val==='both')); }
+    if(blue){ blue.style.opacity = (val==='tiffany'||val==='both')?1:.55; blue.setAttribute('aria-pressed', (val==='tiffany'||val==='both')); }
+  }
+  // Placement des marqueurs sur la carte stylisée
+  function mapXY(xp, yp){
+    var minX=180, maxX=820, minY=100, maxY=610;
+    return { x: minX+(maxX-minX)*(xp/100), y: minY+(maxY-minY)*(yp/100) };
+  }
+  function renderMarkers(){
+    var g = document.getElementById('markers'); if(!g) return;
+    g.innerHTML = '';
+    for(var i=0;i<beaches.length;i++){
+      var b = beaches[i];
+      var p = mapXY(b.x, b.y);
+      var gM=document.createElementNS('http://www.w3.org/2000/svg','g');
+      gM.setAttribute('class','marker'+(state.sel===b.id?' selected':''));
+      gM.setAttribute('data-id', b.id);
+      var c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+      c.setAttribute('class','dot'); c.setAttribute('cx',p.x); c.setAttribute('cy',p.y); c.setAttribute('r',11);
+      gM.appendChild(c);
+      (function(id){
+        gM.addEventListener('click', function(){
+          state.sel = id;
+          var picker = document.getElementById('picker'); if(picker) picker.value = id;
+          renderAll();
+          var grid = document.getElementById('grid'); if(grid && grid.scrollIntoView) grid.scrollIntoView({behavior:'smooth'});
+        });
+      })(b.id);
+      g.appendChild(gM);
+    }
+  }
+  function renderAll(){ renderMarkers(); renderCards(); }
+  // Liaison des entrées et filtres
+  function bind(){
+    var q = document.getElementById('q');
+    if(q){ q.addEventListener('input', function(e){ state.q=e.target.value.trim(); state.sel=''; renderAll(); }); }
+    function onSel(id, fn){ var el=document.getElementById(id); if(el){ el.addEventListener('change', function(e){ fn(e.target.value); renderAll(); }); } }
+    onSel('picker', function(v){ state.sel=v; });
+    onSel('fOcc', function(v){ state.occ=v; });
+    onSel('fTide', function(v){ state.tide=v; });
+    onSel('fCity', function(v){ state.city=v; });
+    onSel('fSort', function(v){ state.sort=v; });
+    onSel('fOwner', function(v){ state.owner=v; });
+    var reset = document.getElementById('btnReset');
+    if(reset){ reset.addEventListener('click', function(e){ if(e) e.preventDefault(); state={ q:'', occ:'', tide:'', city:'', sort:'', owner:'', sel:'' }; if(q) q.value=''; ['fOcc','fTide','fCity','fSort','fOwner','picker'].forEach(function(id){ var el=document.getElementById(id); if(el) el.value=''; }); renderAll(); }); }
+  }
+  // Initialisation
+  document.addEventListener('DOMContentLoaded', function(){
+    try{
+      populateFilters();
+      bind();
+      renderAll();
+    }catch(err){
+      console.log('Erreur init:', err);
+    }
+  });
+})();
+</script>
+</body>
+</html>
